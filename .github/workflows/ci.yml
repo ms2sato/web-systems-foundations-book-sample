@@ -138,3 +138,58 @@ jobs:
         run: |
           docker compose ps -a
           docker compose logs --no-color --tail=200
+
+  # 書籍で読者が行う操作を、ブラウザ（Playwright）で再現する。台数の変更やデータの削除を
+  # 含むので、smoke とは別の環境で動かす
+  e2e:
+    name: e2e (book flows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .github/e2e/package-lock.json
+
+      - name: Upgrade npm
+        run: npm install -g npm@11.17.0
+
+      - name: Install dependencies
+        working-directory: .github/e2e
+        run: npm ci
+
+      - name: Type check
+        working-directory: .github/e2e
+        run: npm run typecheck
+
+      - name: Install browser
+        working-directory: .github/e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Start services
+        run: docker compose up -d
+
+      - name: Run E2E tests
+        working-directory: .github/e2e
+        run: npm test
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=200
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            .github/e2e/playwright-report
+            .github/e2e/test-results
+          retention-days: 7
