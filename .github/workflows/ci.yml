@@ -1,0 +1,140 @@
+---
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # nginx:alpine や cloudlena/s3manager などタグを固定していないイメージは、
+  # リポジトリを変えなくても中身が変わるため、週1回（月曜 09:00 JST）も動かす。
+  # 公開リポジトリの schedule は、60日間活動がないと GitHub が自動で無効にする
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # npm の差し替えとダミーの DATABASE_URL の理由は lint.yml を参照
+      - name: Upgrade npm
+        run: npm install -g npm@11.17.0
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: app
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/app
+        run: npx prisma generate
+
+      - name: Type check and build
+        working-directory: app
+        run: npm run build
+
+  test:
+    name: test (app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # バージョンは docker-compose.yml と揃える
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      # テストはこの URL のデータベース名を app_test に置き換えて接続する
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/app
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Upgrade npm
+        run: npm install -g npm@11.17.0
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: app
+        run: npx prisma generate
+
+      # services は checkout より先に起動するため、db/init/ をマウントできない。
+      # compose と同じ SQL をここで流す
+      - name: Create test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f db/init/create-test-db.sql
+
+      - name: Run tests
+        working-directory: app
+        run: npm test
+
+  smoke:
+    name: smoke (docker compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # README の `docker compose up` と同じ起動。ランナーにはイメージが無いのでビルドも走る
+      - name: Start services
+        run: docker compose up -d
+
+      - name: Run smoke test
+        run: .github/scripts/smoke.sh
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=200
