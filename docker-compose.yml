@@ -67,7 +67,7 @@ services:
       garage-init:
         condition: service_completed_successfully
     deploy:
-      replicas: 1
+      replicas: 0
 
   db:
     image: postgres:16-alpine

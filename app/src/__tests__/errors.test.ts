@@ -17,7 +17,7 @@ function sqlStateMeta(sqlState: string): Record<string, unknown> {
 describe('isRetryableError（リトライ可否の分類）', () => {
   describe('DB エラー', () => {
     it('トランザクション競合（P2034）はリトライ可能', () => {
-      expect(isRetryableError(knownRequestError('P2034'))).toBe(false)
+      expect(isRetryableError(knownRequestError('P2034'))).toBe(true)
     })
 
     it('ロック取得失敗（P2010 + SQLSTATE 55P03）はリトライ可能', () => {
