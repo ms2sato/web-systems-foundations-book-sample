@@ -238,4 +238,47 @@ describe('ジョブの冪等性テスト', () => {
       expect(result.status).toBe('claimed')
     })
   })
+
+  // meta の形は Prisma の版で変わりうるため、手書きの meta ではなく実 DB のエラーで分類を確かめる
+  describe('デッドロックの分類', () => {
+    type Tx = Prisma.TransactionClient
+
+    // 2つのトランザクションに互いの行を逆順でロックさせ、デッドロックで中断された側のエラーを返す
+    async function causeDeadlock(lock: (tx: Tx, id: string) => Promise<unknown>): Promise<unknown[]> {
+      const create = (name: string) =>
+        prisma.uploadedFile.create({
+          data: { s3Key: `${name}-${crypto.randomUUID()}.jpg`, originalName: name, contentType: 'image/jpeg', size: 1 },
+        })
+      const [a, b] = [await create('deadlock-a'), await create('deadlock-b')]
+
+      // 両方が1行目のロックを取るまで、2行目に進ませない
+      let locked = 0
+      let open: () => void = () => {}
+      const bothLocked = new Promise<void>(resolve => { open = resolve })
+      const run = (first: string, second: string) =>
+        prisma.$transaction(async (tx) => {
+          await lock(tx, first)
+          if (++locked === 2) {
+            open()
+          }
+          await bothLocked
+          await lock(tx, second)
+        })
+
+      const results = await Promise.allSettled([run(a.id, b.id), run(b.id, a.id)])
+      return results.flatMap(r => (r.status === 'rejected' ? [r.reason as unknown] : []))
+    }
+
+    it.each([
+      ['$queryRaw', (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM "UploadedFile" WHERE id = ${id} FOR UPDATE`],
+      ['model の update', (tx: Tx, id: string) => tx.uploadedFile.update({ where: { id }, data: { size: 2 } })],
+    ])('%s で起きたデッドロックはリトライ可能と分類される', async (_label, lock) => {
+      const errors = await causeDeadlock(lock)
+
+      // 片方だけが中断され、もう片方は成功する
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toBeInstanceOf(Prisma.PrismaClientKnownRequestError)
+      expect(isRetryableError(errors[0])).toBe(true)
+    })
+  })
 })
