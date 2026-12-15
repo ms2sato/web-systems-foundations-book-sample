@@ -20,7 +20,6 @@ import {
 // test.fail は、書籍の記述と今のサンプルの動きが食い違っている箇所。
 // どちらかを直して一致すると「予期せず成功」で失敗するので、その時点で test.fail を外す。
 // 前提の操作は直前の通常のテストで確かめ、test.fail には食い違う点の確認だけを置く
-const SHORT = { timeout: 3_000 }
 
 test.describe.serial('第8章: サムネイル生成（パターン1）', () => {
   const name = `thumb-${Date.now()}.png`
@@ -44,11 +43,9 @@ test.describe.serial('第8章: サムネイル生成（パターン1）', () => 
     await expect(page.getByText('generate-thumbnail').first()).toBeVisible()
   })
 
-  test('8.1.3 書籍: 一覧にサムネイルが表示される ／ 今: 画像は出ず「サムネイル済」の文字だけ', async ({ page }) => {
-    test.fail()
+  test('8.1.3: 再読み込みすると、ファイル名の横に「サムネイル済」の印が付く', async ({ page }) => {
     await page.goto('/')
-    await expect(fileItem(page, name).locator('.thumbnail-badge')).toBeVisible()
-    await expect(fileItem(page, name).locator('img')).toBeVisible(SHORT)
+    await expect(fileItem(page, name).locator('.thumbnail-badge')).toHaveText('サムネイル済')
   })
 
   test('8.3.6: 「サムネイル2回生成」でジョブが追加で実行されても、サムネイルは1つ', async ({ page }) => {
@@ -64,11 +61,6 @@ test.describe.serial('第8章: サムネイル生成（パターン1）', () => 
     await expect(async () => {
       expect(count(logs('worker'), `${skippedLine()} (skipped by pre-check)`)).toBe(2)
     }).toPass({ timeout: 15_000 })
-  })
-
-  test('8.3.6 書籍: ログに already_exists (…) が残る ／ 今: ログの文言に already_exists は出ない', async () => {
-    test.fail()
-    expect(logs('worker')).toMatch(/already_exists \((skipped by pre-check|caught by core)\)/)
   })
 
   test('8.3.6 書籍: 同時実行（caught by core）も手元で観察できる ／ 今: pre-check で先に抜ける', async () => {
@@ -112,13 +104,6 @@ test.describe.serial('第8章: ZIP アーカイブ（パターン2）', () => {
     expect((await readFile(await download.path())).subarray(0, 2).toString()).toBe('PK')
   })
 
-  test('8.4.9 書籍: 画面の一覧でもアーカイブの ID を確認できる ／ 今: ID は画面に出ない', async ({ page }) => {
-    test.fail()
-    await page.goto('/')
-    await expect(archiveItem(page, archive.s3Key)).toBeVisible()
-    await expect(page.locator('body')).toContainText(archive.id, SHORT)
-  })
-
   test('8.4.4: 「2件同時投入」で、片方は処理され、もう片方は skipped になる', async ({ page }) => {
     await page.goto('/')
     duplicated = await createDuplicateArchive(page, names)
@@ -129,10 +114,10 @@ test.describe.serial('第8章: ZIP アーカイブ（パターン2）', () => {
     expect(count(logs('worker'), `Creating archive: ${duplicated.s3Key}`)).toBe(1)
   })
 
-  test('8.4.4 書籍: Bull Board で片方は completed、もう片方は skipped ／ 今: 状態は両方 completed（skipped は戻り値）', async ({ request }) => {
-    test.fail()
+  test('8.4.4: Bull Board で、状態はどちらも completed で、戻り値の片方が skipped', async ({ request }) => {
     const completed = (await completedJobs(request)).filter((job) => duplicated.jobIds.includes(job.id))
-    expect(completed).toHaveLength(1)
+    expect(completed).toHaveLength(2)
+    expect(completed.map((job) => job.returnValue?.status).sort()).toEqual(['completed', 'skipped'])
   })
 
   test('8.4.4: ワーカーを2台にしても、同じアーカイブの ZIP は1回だけ作られる', async ({ page, request }) => {

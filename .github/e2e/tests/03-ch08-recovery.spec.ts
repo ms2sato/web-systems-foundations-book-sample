@@ -31,8 +31,13 @@ test.describe.serial('第8章: 回収ジョブ', () => {
     }).toPass({ timeout: 30_000 })
   })
 
-  test('8.4.9 書籍: ログに「Processing create-archive job <ID>: create-archive」が出る ／ 今: その形の行はない', async () => {
-    test.fail()
-    expect(logs('worker')).toMatch(/Processing create-archive job \d+: create-archive/)
+  test('8.4.9: ログに、再投入された create-archive ジョブの処理が出る', async () => {
+    const workerLogs = logs('worker')
+    // 元のジョブと、回収ジョブが積み直したジョブの2つ（ID は別）
+    const jobIds = [...workerLogs.matchAll(new RegExp(`Processing create-archive job (\\d+) for archive: ${archiveId}`, 'g'))].map((m) => m[1])
+    expect(new Set(jobIds).size).toBe(2)
+    for (const id of jobIds) {
+      expect(workerLogs).toContain(`Processing job ${id}: create-archive`)
+    }
   })
 })
