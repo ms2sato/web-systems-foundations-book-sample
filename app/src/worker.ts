@@ -22,7 +22,7 @@ const worker = new Worker(
 
     throw new Error(`Unknown job type: ${job.name}`)
   },
-  { connection: redisConnection }
+  { connection: redisConnection, concurrency: 2 }
 )
 
 worker.on('completed', (job) => {
