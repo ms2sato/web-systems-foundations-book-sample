@@ -57,6 +57,7 @@ async function loadArchives() {
             ファイル数: ${esc(a.fileCount)} | サイズ: ${a.size ? formatSize(a.size) : '-'}
             ${a.completedAt ? ' | 完了: ' + esc(new Date(a.completedAt).toLocaleString()) : ''}
             ${a.errorMessage ? '<br><span style="color:red;">エラー: ' + esc(a.errorMessage) + '</span>' : ''}
+            ${a.status === 'COMPLETED' ? '<br><a href="#" data-download-archive-id="' + esc(a.id) + '">ダウンロード</a>' : ''}
           </div>
         </div>
       `).join('');
@@ -169,6 +170,15 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
 document.getElementById('fileList').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-thumbnail-file-id]');
   if (btn) generateThumbnailDebug(btn.dataset.thumbnailFileId);
+});
+
+// 署名付きURLには期限があるので、一覧には埋め込まず、押されたときに詳細APIから取り直す
+document.getElementById('archiveList').addEventListener('click', async (e) => {
+  const link = e.target.closest('a[data-download-archive-id]');
+  if (!link) return;
+  e.preventDefault();
+  const res = await fetch('/api/archives/' + link.dataset.downloadArchiveId);
+  if (res.ok) location.href = (await res.json()).archive.downloadUrl;
 });
 
 // 初期読み込み

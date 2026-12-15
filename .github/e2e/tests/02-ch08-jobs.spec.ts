@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import {
   archiveItem,
@@ -103,12 +104,12 @@ test.describe.serial('第8章: ZIP アーカイブ（パターン2）', () => {
     expect(job?.returnValue?.status).toBe('completed')
   })
 
-  test('8.1.3 / 8.4.4 書籍: 一覧から ZIP をダウンロードできる ／ 今: 画面にダウンロードの手段がない', async ({ page }) => {
-    test.fail()
+  test('8.1.3 / 8.4.4: 一覧の「ダウンロード」から ZIP を取得できる', async ({ page }) => {
     await page.goto('/')
-    const item = archiveItem(page, archive.s3Key)
-    await expect(item).toBeVisible()
-    await expect(item.getByRole('link').or(item.getByRole('button', { name: /ダウンロード/ }))).toBeVisible(SHORT)
+    const started = page.waitForEvent('download')
+    await archiveItem(page, archive.s3Key).getByRole('link', { name: 'ダウンロード' }).click()
+    const download = await started
+    expect((await readFile(await download.path())).subarray(0, 2).toString()).toBe('PK')
   })
 
   test('8.4.9 書籍: 画面の一覧でもアーカイブの ID を確認できる ／ 今: ID は画面に出ない', async ({ page }) => {
