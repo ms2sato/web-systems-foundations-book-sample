@@ -17,9 +17,8 @@ import {
   waitHealthy,
 } from './helpers.js'
 
-// test.fail は、書籍の記述と今のサンプルの動きが食い違っている箇所。
-// どちらかを直して一致すると「予期せず成功」で失敗するので、その時点で test.fail を外す。
-// 前提の操作は直前の通常のテストで確かめ、test.fail には食い違う点の確認だけを置く
+// 書籍の記述とサンプルの動きが食い違う箇所は test.fail で置く（直して一致すると「予期せず成功」で失敗するので、その時点で外す）。
+// 今は食い違いなし
 
 test.describe.serial('第8章: サムネイル生成（パターン1）', () => {
   const name = `thumb-${Date.now()}.png`
@@ -63,9 +62,20 @@ test.describe.serial('第8章: サムネイル生成（パターン1）', () => 
     }).toPass({ timeout: 15_000 })
   })
 
-  test('8.3.6 書籍: 同時実行（caught by core）も手元で観察できる ／ 今: pre-check で先に抜ける', async () => {
-    test.fail()
-    expect(logs('worker')).toContain(`${skippedLine()} (caught by core)`)
+  test('8.3.6: 「サムネイルを消して2件同時生成」で、片方は caught by core になり、サムネイルは1つに戻る', async ({ page }) => {
+    await page.goto('/')
+    await fileItem(page, name).getByRole('button', { name: /サムネイルを消して2件同時生成/ }).click()
+    const result = page.locator('#archiveResult')
+    await expect(result).toContainText('生成ジョブを2件同時に投入しました')
+    const jobIds = (await result.innerText()).match(/JobIDs: (\d+), (\d+)/)!.slice(1)
+
+    const jobs = await waitForJobs(page.request, jobIds)
+    expect(jobs.map((job) => job.returnValue?.status)).toContain('already_exists')
+    expect(psql(`SELECT count(*) FROM "Thumbnail" WHERE "fileId" = '${fileId}'`)).toBe('1')
+    expect(psql(`SELECT count(*) FROM "UploadedFile" WHERE id = '${fileId}'`)).toBe('1')
+    await expect(async () => {
+      expect(logs('worker')).toContain(`${skippedLine()} (caught by core)`)
+    }).toPass({ timeout: 15_000 })
   })
 })
 

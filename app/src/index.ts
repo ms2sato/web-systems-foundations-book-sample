@@ -250,6 +250,29 @@ app.post('/api/files/:fileId/thumbnail', async (c) => {
   return c.json({ jobId: job.id, fileId, hostname: HOSTNAME })
 })
 
+// サムネイル生成ジョブ投入API（デバッグ用）: サムネイルの記録を消してから、2件を同時に投入する
+app.post('/api/files/:fileId/thumbnail/debug-concurrent', async (c) => {
+  if (!ENABLE_DEBUG_ENDPOINTS) {
+    return c.json({ error: 'debug endpoints are disabled' }, 404)
+  }
+  const fileId = c.req.param('fileId')
+
+  const file = await prisma.uploadedFile.findUnique({ where: { id: fileId } })
+  if (!file) {
+    return c.json({ error: 'ファイルが見つかりません' }, 404)
+  }
+
+  // Thumbnail の行だけを消す（元ファイルの行と S3 の画像は消さない）
+  await prisma.thumbnail.deleteMany({ where: { fileId } })
+
+  const [job1, job2] = await Promise.all([
+    jobQueue.add('generate-thumbnail', { fileId } satisfies GenerateThumbnailJobData),
+    jobQueue.add('generate-thumbnail', { fileId } satisfies GenerateThumbnailJobData),
+  ])
+
+  return c.json({ jobIds: [job1.id, job2.id], fileId, hostname: HOSTNAME })
+})
+
 // サムネイル情報取得API
 app.get('/api/files/:fileId/thumbnail', async (c) => {
   const fileId = c.req.param('fileId')

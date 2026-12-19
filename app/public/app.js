@@ -29,6 +29,7 @@ async function loadFiles() {
           </div>
           <div class="file-actions">
             <button class="debug" data-thumbnail-file-id="${esc(file.id)}">サムネイル2回生成</button>
+            <button class="debug" data-concurrent-thumbnail-file-id="${esc(file.id)}">サムネイルを消して2件同時生成（デバッグ用）</button>
           </div>
         </div>
       `).join('');
@@ -135,6 +136,18 @@ async function generateThumbnailDebug(fileId) {
   } catch (err) { showError(resultDiv, err.message); }
 }
 
+// デバッグ: サムネイルを消して2件同時生成（パターン1）
+async function generateThumbnailConcurrentDebug(fileId) {
+  const resultDiv = document.getElementById('archiveResult');
+  try {
+    const res = await fetch('/api/files/' + fileId + '/thumbnail/debug-concurrent', { method: 'POST' });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showSuccess(resultDiv, 'サムネイルを消して、生成ジョブを2件同時に投入しました (JobIDs: ' + data.jobIds.join(', ') + ')');
+    setTimeout(loadFiles, 2000);
+  } catch (err) { showError(resultDiv, err.message); }
+}
+
 function clearSelection() {
   document.querySelectorAll('#fileList input[type="checkbox"]').forEach(cb => cb.checked = false);
   allSelected = false;
@@ -170,6 +183,8 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
 document.getElementById('fileList').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-thumbnail-file-id]');
   if (btn) generateThumbnailDebug(btn.dataset.thumbnailFileId);
+  const concurrentBtn = e.target.closest('button[data-concurrent-thumbnail-file-id]');
+  if (concurrentBtn) generateThumbnailConcurrentDebug(concurrentBtn.dataset.concurrentThumbnailFileId);
 });
 
 // 署名付きURLには期限があるので、一覧には埋め込まず、押されたときに詳細APIから取り直す
