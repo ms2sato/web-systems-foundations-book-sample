@@ -84,7 +84,7 @@ export async function processGenerateThumbnail(job: Job<GenerateThumbnailJobData
   // 重い処理に入る前の早期スキップ（最適化）。冪等性そのものは後段の createThumbnailIfAbsent が担う。
   const existing = await prisma.thumbnail.findUnique({ where: { fileId } })
   if (existing) {
-    log.info(`[${job.id}] Thumbnail already exists for file: ${fileId} (skipped by pre-check)`)
+    log.info(`[${job.id}] Thumbnail already exists for file: ${fileId} (skipped by check without lock)`)
     return { status: 'already_exists' }
   }
 
@@ -111,7 +111,7 @@ export async function processGenerateThumbnail(job: Job<GenerateThumbnailJobData
   try {
     const result = await createThumbnailIfAbsent(prisma, fileId, thumbnailKey, thumbnailMeta)
     if (result.status === 'already_exists') {
-      log.info(`[${job.id}] Thumbnail already exists for file: ${fileId} (caught by core)`)
+      log.info(`[${job.id}] Thumbnail already exists for file: ${fileId} (caught by unique constraint)`)
       return { status: 'already_exists' }
     }
     log.info(`Thumbnail record created for file: ${fileId}`)
