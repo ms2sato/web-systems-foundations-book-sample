@@ -1,4 +1,4 @@
-# Docker Compose のプロジェクト名を固定する。promtail/config.yaml の
+# Docker Compose のプロジェクト名を固定する。alloy/config.alloy の
 # com.docker.compose.project ラベルフィルタがこの名前を前提にしているため、
 # 実行するディレクトリ名に関わらず一致させる必要がある
 name: sample
@@ -172,12 +172,12 @@ services:
     volumes:
       - loki_data:/loki
 
-  promtail:
-    image: grafana/promtail:3.0.0
+  alloy:
+    image: grafana/alloy:v1.23.0
     volumes:
-      - ./promtail/config.yaml:/etc/promtail/config.yaml:ro
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    command: -config.file=/etc/promtail/config.yaml
+    command: run /etc/alloy/config.alloy
     depends_on:
       - loki
 

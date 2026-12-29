@@ -129,7 +129,7 @@ wait_for "S3 Manager に uploads バケットが出る" 60 s3manager_lists_bucke
 grafana_is_healthy() { get "$GRAFANA/api/health" 2>/dev/null | jq -e '.database == "ok"' >/dev/null; }
 wait_for "Grafana が応答する" 120 grafana_is_healthy
 
-# README の手順と同じく Grafana のデータソース経由で引く（Promtail → Loki → Grafana が通る）
+# README の手順と同じく Grafana のデータソース経由で引く（Alloy → Loki → Grafana が通る）
 app_log_is_searchable() {
   get -G "$GRAFANA/api/datasources/proxy/uid/loki/loki/api/v1/query_range" \
     --data-urlencode 'query={service="app"} |= "/api/upload-url"' 2>/dev/null |
