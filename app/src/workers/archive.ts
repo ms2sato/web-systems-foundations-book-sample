@@ -2,7 +2,7 @@ import type { Job } from 'bullmq'
 import type { PrismaClient, Archive } from '@prisma/client'
 import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
-import archiver from 'archiver'
+import { ZipArchive } from 'archiver'
 import { PassThrough, Readable } from 'stream'
 import { prisma } from '../lib/prisma.js'
 import { isRetryableError } from '../lib/errors.js'
@@ -69,7 +69,7 @@ async function createAndUploadZip(zipKey: string, sources: ArchiveSource[]): Pro
 
   // ZIP を生成しながらそのまま S3 へアップロードする。archiver のストリームは
   // Node コア製ではなく Upload がそのまま受け取れないため、PassThrough を挟む
-  const archiveStream = archiver('zip', { zlib: { level: 9 } })
+  const archiveStream = new ZipArchive({ zlib: { level: 9 } })
   const zipStream = new PassThrough()
   archiveStream.pipe(zipStream)
   // pipe はエラーを伝えないので、ZIP 生成側の失敗を明示的にアップロード側へ伝える

@@ -11,8 +11,9 @@ const RETRYABLE_NETWORK_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOU
 
 // $queryRaw の失敗（P2010）に含まれる PostgreSQL の SQLSTATE を取り出す
 function sqlStateOf(error: Prisma.PrismaClientKnownRequestError): string | undefined {
-  const meta = error.meta as { driverAdapterError?: { cause?: { code?: unknown } } } | undefined
-  const code = meta?.driverAdapterError?.cause?.code
+  const meta = error.meta as { driverAdapterError?: { cause?: { originalCode?: unknown; code?: unknown } } } | undefined
+  // Prisma がエラー種別を読み替えた場合（デッドロックなど）は code が無く、originalCode にだけ SQLSTATE が残る
+  const code = meta?.driverAdapterError?.cause?.originalCode ?? meta?.driverAdapterError?.cause?.code
   return typeof code === 'string' ? code : undefined
 }
 
