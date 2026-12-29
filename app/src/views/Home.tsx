@@ -54,8 +54,8 @@ const Home: FC<{ hostname: string }> = ({ hostname }) => (
         <h3>デバッグ機能について</h3>
         <p><strong>パターン1（サムネイル生成）:</strong></p>
         <ul>
-          <li>「サムネイル2回生成」: 同じファイルに2つのジョブを投入します。サムネイルはすでにあるので、どちらも何もせずに終わります（ログ: <code>skipped by pre-check</code>）。</li>
-          <li>「サムネイルを消して2件同時生成」: サムネイルの記録を消してから2つのジョブを投入します。同時に処理され、後から書き込んだ方がユニーク制約で止まります。元の画像は消えません（ログ: <code>caught by core</code>）。</li>
+          <li>「サムネイル2回生成」: 同じファイルに2つのジョブを投入します。サムネイルはすでにあるので、どちらも何もせずに終わります（ログ: <code>skipped by check without lock</code>）。</li>
+          <li>「サムネイルを消して2件同時生成」: サムネイルの記録を消してから2つのジョブを投入します。同時に処理され、後から書き込んだ方がユニーク制約で止まります。元の画像は消えません（ログ: <code>caught by unique constraint</code>）。</li>
         </ul>
         <p><strong>パターン2（ZIPアーカイブ）:</strong> 「2件同時投入」ボタンで、同じアーカイブに対して2つのジョブを投入。状態フラグ+ロックで、片方だけが処理されます（ログ: <code>already processed or processing, skipping</code>。同時に処理が重なると、行ロックの競合（<code>55P03</code>）が出てリトライされることもあります）。</p>
       </div>

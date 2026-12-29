@@ -58,11 +58,11 @@ test.describe.serial('第8章: サムネイル生成（パターン1）', () => 
     expect(jobs.map((job) => job.returnValue?.status)).toEqual(['already_exists', 'already_exists'])
     expect(psql(`SELECT count(*) FROM "Thumbnail" WHERE "fileId" = '${fileId}'`)).toBe('1')
     await expect(async () => {
-      expect(count(logs('worker'), `${skippedLine()} (skipped by pre-check)`)).toBe(2)
+      expect(count(logs('worker'), `${skippedLine()} (skipped by check without lock)`)).toBe(2)
     }).toPass({ timeout: 15_000 })
   })
 
-  test('8.3.6: 「サムネイルを消して2件同時生成」で、片方は caught by core になり、サムネイルは1つに戻る', async ({ page }) => {
+  test('8.3.6: 「サムネイルを消して2件同時生成」で、片方は caught by unique constraint になり、サムネイルは1つに戻る', async ({ page }) => {
     await page.goto('/')
     await fileItem(page, name).getByRole('button', { name: /サムネイルを消して2件同時生成/ }).click()
     const result = page.locator('#archiveResult')
@@ -74,7 +74,7 @@ test.describe.serial('第8章: サムネイル生成（パターン1）', () => 
     expect(psql(`SELECT count(*) FROM "Thumbnail" WHERE "fileId" = '${fileId}'`)).toBe('1')
     expect(psql(`SELECT count(*) FROM "UploadedFile" WHERE id = '${fileId}'`)).toBe('1')
     await expect(async () => {
-      expect(logs('worker')).toContain(`${skippedLine()} (caught by core)`)
+      expect(logs('worker')).toContain(`${skippedLine()} (caught by unique constraint)`)
     }).toPass({ timeout: 15_000 })
   })
 })
