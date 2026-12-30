@@ -142,7 +142,7 @@ services:
       # garage/garage.toml の [admin] admin_token と合わせること（設定ファイルは
       # 環境変数を展開できないため、ここだけは値を直接一致させる必要がある）
       GARAGE_ADMIN_ENDPOINT: http://garage:3903
-      GARAGE_ADMIN_TOKEN: ae8cb40ea7368e2b2eb4f7849f5ba2d075e3e7df3b9f8d6c7e8a9f0b1c2d3e4f5
+      GARAGE_ADMIN_TOKEN: dummy-admin-token-for-local-only
       AWS_ENDPOINT: http://garage:3900
       AWS_ACCESS_KEY_ID: *garage-access-key-id
       AWS_SECRET_ACCESS_KEY: *garage-secret-access-key
