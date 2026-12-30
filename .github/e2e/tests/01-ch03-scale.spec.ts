@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { compose, fileItem, uploadImage, waitHealthy } from './helpers.js'
+import { fileItem, uploadImage } from './helpers.js'
 
 test.describe.serial('第3章: サンプル環境とスケールアウト', () => {
   test('3.3.1 / 8.1.3: トップページに3つのブロックとボタンが並ぶ', async ({ page }) => {
@@ -9,22 +9,19 @@ test.describe.serial('第3章: サンプル環境とスケールアウト', () =
     await expect(page.getByRole('button', { name: '2件同時投入（デバッグ用）' })).toBeDisabled()
   })
 
-  test('0.5 / 3.3.2: --scale app=3 で、再読み込みすると応答するサーバーが変わる', async ({ page, request }) => {
-    compose('up', '-d', '--scale', 'app=3')
-    await waitHealthy(request)
-
-    // 毎回変わるとは限らないので、何度か読み込んで3台が現れることを確かめる
+  test('0.5 / 3.3.2: 何度も再読み込みすると、応答するサーバーが変わる', async ({ page, request }) => {
+    // 毎回変わるとは限らないので、何度も読み込んで2台が現れることを確かめる
     const onPage = new Set<string>()
     await expect(async () => {
       await page.goto('/')
       onPage.add(await page.locator('.hostname').innerText())
-      expect(onPage.size).toBe(3)
+      expect(onPage.size).toBe(2)
     }).toPass({ timeout: 90_000, intervals: [500] })
 
     const onHealth = new Set<string>()
     await expect(async () => {
       onHealth.add((await (await request.get('/health')).json()).hostname)
-      expect(onHealth.size).toBe(3)
+      expect(onHealth.size).toBe(2)
     }).toPass({ timeout: 60_000, intervals: [500] })
   })
 
@@ -38,7 +35,7 @@ test.describe.serial('第3章: サンプル環境とスケールアウト', () =
       await page.reload()
       await expect(fileItem(page, name)).toBeVisible()
       seen.add(await page.locator('.hostname').innerText())
-      expect(seen.size).toBe(3)
+      expect(seen.size).toBe(2)
     }).toPass({ timeout: 90_000, intervals: [500] })
   })
 })

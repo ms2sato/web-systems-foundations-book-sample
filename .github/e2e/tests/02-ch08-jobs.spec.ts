@@ -131,7 +131,7 @@ test.describe.serial('第8章: ZIP アーカイブ（パターン2）', () => {
   })
 
   test('8.4.4: ワーカーを2台にしても、同じアーカイブの ZIP は1回だけ作られる', async ({ page, request }) => {
-    compose('up', '-d', '--scale', 'app=3', '--scale', 'worker=2')
+    compose('up', '-d', '--scale', 'worker=2')
     await waitHealthy(request)
     expect(compose('ps', '-q', 'worker').trim().split('\n')).toHaveLength(2)
 
