@@ -25,7 +25,7 @@ function httpStatusOf(error: Error): number | undefined {
 
 // リトライ可能な例外かどうかを判定する。
 // 「一時的な状況が原因で、時間を置いてやり直せば成功しうるか」が分類の基準。
-// ここで挙げているのは代表例で、網羅は業務で使う外部システムごとに設計する
+// ここに挙げたのは代表例。実際には、使う外部システムに合わせて書くことになる
 export function isRetryableError(error: unknown): boolean {
   // DB: ロック競合・デッドロック（時間を置けば解消する）
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
