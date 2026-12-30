@@ -20,10 +20,12 @@
 ```bash
 git clone https://github.com/ms2sato/web-systems-foundations-book-sample.git
 cd web-systems-foundations-book-sample
-docker compose up
+docker compose up -d
 ```
 
-`docker compose up` だけで、S3互換ストレージ（Garage）のクラスタ設定・バケット作成・アクセスキー登録・CORS設定と、データベースのマイグレーション適用まで自動的に完了する（`garage-init` / `db-init` サービスがそれぞれ一度だけ実行し、app / worker はその完了を待って起動する）。手動での追加作業は不要。
+ログは `docker compose logs -f` で見られる（`Ctrl+C` で抜けても、サンプルは動いたまま）。
+
+`docker compose up -d` だけで、S3互換ストレージ（Garage）のクラスタ設定・バケット作成・アクセスキー登録・CORS設定と、データベースのマイグレーション適用まで自動的に完了する（`garage-init` / `db-init` サービスがそれぞれ一度だけ実行し、app / worker はその完了を待って起動する）。手動での追加作業は不要。
 
 ### 利用上の注意
 
