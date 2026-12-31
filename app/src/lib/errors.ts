@@ -29,9 +29,11 @@ function httpStatusOf(error: Error): number | undefined {
 export function isRetryableError(error: unknown): boolean {
   // DB: ロック競合・デッドロック（時間を置けば解消する）
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    // トランザクションの競合・デッドロック
     if (error.code === 'P2034') {
       return true
     }
+    // 生SQL実行時のエラー（ロック取得失敗など）
     if (error.code === 'P2010' && RETRYABLE_SQLSTATES.has(sqlStateOf(error) ?? '')) {
       return true
     }
